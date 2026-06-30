@@ -27,7 +27,11 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 # Build the project venv (agent + eval deps) at a fixed location. Owned by the
 # airflow group (gid 0) so it is usable whatever UID the container runs as.
+# UV_CACHE_DIR lives under /opt/project so it is writable at runtime (the
+# container runs as an arbitrary host UID in group 0).
 ENV UV_PROJECT_ENVIRONMENT=/opt/project/.venv
+ENV UV_CACHE_DIR=/opt/project/.uv-cache
+ENV HOME=/opt/project
 COPY pyproject.toml uv.lock /opt/project/
 RUN uv sync --locked --project /opt/project \
  && chown -R airflow:0 /opt/project \
