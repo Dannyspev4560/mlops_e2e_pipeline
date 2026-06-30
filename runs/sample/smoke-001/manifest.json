@@ -1,0 +1,40 @@
+{
+  "run_id": "smoke-001",
+  "created_at": "2026-06-30T16:59:40.582421+00:00",
+  "generated_at": "2026-06-30T17:00:54.037712+00:00",
+  "config": {
+    "run_id": "smoke-001",
+    "split": "test",
+    "subset": "verified",
+    "workers": 1,
+    "model": "nebius/moonshotai/Kimi-K2.6",
+    "task_slice": "0:1",
+    "cost_limit": 0.0,
+    "dataset_name": "princeton-nlp/SWE-bench_Verified",
+    "model_slug": "nebius__moonshotai__Kimi-K2.6",
+    "created_at": "2026-06-30T16:59:40.582421+00:00"
+  },
+  "files": {
+    "config": "config.json",
+    "predictions": "run-agent/preds.json",
+    "metrics": "metrics.json",
+    "eval_summary": "run-eval/nebius__moonshotai__Kimi-K2.6.smoke-001.json",
+    "trajectories": [
+      "run-agent/astropy__astropy-12907/astropy__astropy-12907.traj.json"
+    ],
+    "reports": [
+      "run-eval/logs/run_evaluation/smoke-001/nebius__moonshotai__Kimi-K2.6/astropy__astropy-12907/report.json"
+    ]
+  },
+  "metrics": {
+    "total_instances": 500,
+    "submitted_instances": 1,
+    "completed_instances": 1,
+    "resolved_instances": 1,
+    "unresolved_instances": 0,
+    "empty_patch_instances": 0,
+    "error_instances": 0,
+    "resolve_rate": 1.0
+  },
+  "artifact_uri": null
+}
