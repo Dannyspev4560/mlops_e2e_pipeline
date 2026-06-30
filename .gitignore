@@ -8,5 +8,12 @@ __pycache__
 
 /logs/
 
+# Pipeline run outputs and local MLflow store -- keep only a small sample run.
+/runs/
+!/runs/sample/
+/mlruns/
+/mlflow.db
+airflow/
+
 mini-swe-agent/
 SWE-bench/
