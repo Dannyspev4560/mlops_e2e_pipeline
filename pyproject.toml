@@ -15,3 +15,8 @@ dependencies = [
 dev = [
     "ruff>=0.15.17",
 ]
+
+# This project is an application (DAG + helpers), not an installable library, so
+# `uv sync` should only resolve dependencies and not try to build the project.
+[tool.uv]
+package = false

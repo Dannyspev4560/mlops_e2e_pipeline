@@ -1,0 +1,11 @@
+.git
+.venv
+runs
+mlruns
+mlartifacts
+mlflow.db
+airflow
+__pycache__
+.ruff_cache
+*.log
+sample

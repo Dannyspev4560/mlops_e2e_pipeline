@@ -1,0 +1,93 @@
+# Production-style local deployment: Airflow + MLflow + Postgres.
+#
+# Usage:
+#   cp .env.example .env        # set NEBIUS_API_KEY (and AIRFLOW_UID / DOCKER_GID)
+#   docker compose up -d --build
+#   Airflow UI  -> http://<vm>:8080  (admin / admin)
+#   MLflow UI   -> http://<vm>:5000
+#
+# The Airflow container talks to the host Docker daemon via the mounted socket
+# so the agent/eval steps can spin up SWE-bench containers. AIRFLOW_UID should
+# be the host user that owns ./runs, and DOCKER_GID the host docker group gid
+# (see .env.example).
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/mlflow.Dockerfile
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.airflow
+      args:
+        AIRFLOW_VERSION: "3.2.2"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_started
+    # Run as the host user that owns ./runs, with supplementary group = docker
+    # so the mounted socket is usable. Group 0 keeps Airflow's own dirs writable.
+    user: "${AIRFLOW_UID:-1000}:0"
+    group_add:
+      - "${DOCKER_GID:-987}"
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      # Make the DAG active on boot so a manual trigger runs immediately.
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      # Pipeline roots inside the container (see dags/evaluate_agent.py).
+      PIPELINE_PROJECT_ROOT: /opt/project
+      PIPELINE_RUNS_ROOT: /opt/project/runs
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: swe-bench-agent-eval
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./src:/opt/project/src
+      - ./runs:/opt/project/runs
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8080:8080"
+    # Seed a known admin password, then start all Airflow components.
+    command:
+      - bash
+      - -c
+      - |
+        echo '{"admin": "admin"}' > "$${AIRFLOW_HOME}/simple_auth_manager_passwords.json.generated"
+        exec airflow standalone
+    restart: unless-stopped
+
+volumes:
+  postgres-db:
+  mlflow-data:

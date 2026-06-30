@@ -1,0 +1,39 @@
+# Airflow image for the evaluation pipeline.
+#
+# Extends the official Airflow image with:
+#   * the Docker CLI, so the DAG can launch sibling SWE-bench/agent containers
+#     through the mounted /var/run/docker.sock,
+#   * uv + an isolated project virtualenv (mini-swe-agent, swebench, ...) at
+#     /opt/project/.venv, kept separate from Airflow's own environment so their
+#     dependencies never clash. The DAG shells out to it via `uv run`.
+ARG AIRFLOW_VERSION=3.2.2
+FROM apache/airflow:${AIRFLOW_VERSION}-python3.12
+
+USER root
+
+# Docker CLI (talks to the host daemon via the bind-mounted socket).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl gnupg \
+ && install -m 0755 -d /etc/apt/keyrings \
+ && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
+ && chmod a+r /etc/apt/keyrings/docker.asc \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+        > /etc/apt/sources.list.d/docker.list \
+ && apt-get update && apt-get install -y --no-install-recommends docker-ce-cli \
+ && rm -rf /var/lib/apt/lists/*
+
+# uv for the isolated project environment.
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Build the project venv (agent + eval deps) at a fixed location. Owned by the
+# airflow group (gid 0) so it is usable whatever UID the container runs as.
+ENV UV_PROJECT_ENVIRONMENT=/opt/project/.venv
+COPY pyproject.toml uv.lock /opt/project/
+RUN uv sync --locked --project /opt/project \
+ && chown -R airflow:0 /opt/project \
+ && chmod -R g+rwX /opt/project
+
+USER airflow
+
+# Airflow itself imports mlflow/boto3 in-process (summarize_and_log task).
+RUN pip install --no-cache-dir mlflow boto3

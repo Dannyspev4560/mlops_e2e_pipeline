@@ -9,6 +9,7 @@ testable and reusable.
 """
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,8 +18,15 @@ from airflow.decorators import dag, task
 from airflow.models.param import Param
 from airflow.operators.python import get_current_context
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RUNS_ROOT = PROJECT_ROOT / "runs"
+# PROJECT_ROOT is where pyproject.toml + the uv venv live (used as the CWD for
+# `uv run`). RUNS_ROOT is where run folders are written. Both default to the
+# repo layout but can be overridden by env -- this lets the same DAG run under
+# standalone Airflow (repo-relative) and inside the docker-compose container
+# (where the project is mounted at a fixed path).
+PROJECT_ROOT = Path(
+    os.environ.get("PIPELINE_PROJECT_ROOT", Path(__file__).resolve().parents[1])
+)
+RUNS_ROOT = Path(os.environ.get("PIPELINE_RUNS_ROOT", PROJECT_ROOT / "runs"))
 
 # Make the ``src/`` helpers importable from the DAG.
 sys.path.insert(0, str(PROJECT_ROOT / "src"))

@@ -21,4 +21,4 @@ echo '{"admin": "admin"}' > $AIRFLOW_HOME/simple_auth_manager_passwords.json.gen
 
 # The DAG's summarize_and_log task imports mlflow/boto3 inside the Airflow
 # process, so make them available in the Airflow tool environment.
-uv tool run --with mlflow --with boto3 apache-airflow standalone
+uv tool run --with mlflow --with boto3 --from apache-airflow airflow standalone
