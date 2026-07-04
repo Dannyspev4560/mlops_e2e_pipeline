@@ -17,3 +17,5 @@ airflow/
 
 mini-swe-agent/
 SWE-bench/
+
+.DS_Store
