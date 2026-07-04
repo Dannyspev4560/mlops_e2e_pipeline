@@ -53,10 +53,16 @@ def log_mlflow_run(
         mlflow.set_tag("local_run_dir", str(run_dir))
 
         # Log the small, human-readable index files directly to MLflow so the
-        # run is understandable from the MLflow UI alone.
+        # run is understandable from the MLflow UI alone. Artifact upload is
+        # best-effort: params/metrics are the essential record, and the files
+        # also live in runs/<run-id>/ (and optionally S3), so a storage hiccup
+        # here should not fail the whole pipeline.
         for name in ("config.json", "metrics.json", "manifest.json"):
             f = run_dir / name
             if f.exists():
-                mlflow.log_artifact(str(f))
+                try:
+                    mlflow.log_artifact(str(f))
+                except Exception as exc:  # noqa: BLE001
+                    print(f"WARNING: could not log artifact {name} to MLflow: {exc}")
 
         return active.info.run_id
