@@ -93,6 +93,8 @@ airflow dags trigger evaluate_agent \
 ### Docker Compose (production-style)
 ```bash
 cp .env.example .env          # set NEBIUS_API_KEY, AIRFLOW_UID=$(id -u), DOCKER_GID=$(getent group docker | cut -d: -f3)
+mkdir -p runs                 # pre-create the bind-mount dir as your user, else
+                              # Docker creates it as root and the container can't write it
 docker compose up -d --build
 # Airflow http://<vm>:8080 (admin/admin) · MLflow http://<vm>:5000
 ```
