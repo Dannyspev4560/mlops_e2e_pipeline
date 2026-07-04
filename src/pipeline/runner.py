@@ -15,6 +15,24 @@ from pathlib import Path
 from .config import RunConfig
 
 
+def _subprocess_env(project_root: Path, **extra: str) -> dict:
+    """Environment for the agent/eval subprocesses.
+
+    Points HOME (and caches) at the group-writable project dir so the steps work
+    when the container runs as an arbitrary host UID whose real home is not
+    writable. On a normal host this just re-homes caches under the repo, which is
+    harmless. Airflow's own process keeps its default HOME so its imports work.
+    """
+    home = str(project_root)
+    return {
+        **os.environ,
+        "HOME": home,
+        "XDG_CACHE_HOME": str(project_root / ".cache"),
+        "HF_HOME": str(project_root / ".cache" / "huggingface"),
+        **extra,
+    }
+
+
 def prepare_run_dir(run_config: RunConfig, runs_root: Path) -> Path:
     """Create ``runs/<run-id>/`` with its subfolders and write ``config.json``."""
     run_dir = runs_root / run_config.run_id
@@ -84,7 +102,7 @@ def run_agent_batch(run_config: RunConfig, run_dir: Path, project_root: Path) ->
         cmd,
         cwd=project_root,
         check=True,
-        env={**os.environ, "MSWEA_COST_TRACKING": "ignore_errors"},
+        env=_subprocess_env(project_root, MSWEA_COST_TRACKING="ignore_errors"),
     )
 
     preds_path = out_dir / "preds.json"
@@ -113,5 +131,5 @@ def run_swebench_eval(
         "--max_workers", str(run_config.workers),
         "--run_id", run_config.run_id,
     ]
-    subprocess.run(cmd, cwd=eval_dir, check=True, env={**os.environ})
+    subprocess.run(cmd, cwd=eval_dir, check=True, env=_subprocess_env(project_root))
     return eval_dir
