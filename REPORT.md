@@ -111,12 +111,18 @@ Experiment **`swe-bench-agent-eval`** — each run logs params (`run_id`, `subse
 (`resolved_instances`, `submitted_instances`, `resolve_rate`, …), and the
 `config.json`/`metrics.json`/`manifest.json` artifacts. Runs are comparable in the UI.
 
-| runName | subset | task_slice | resolved | resolve_rate |
-|---|---|---|---:|---:|
-| airflow-001 | verified | 0:1 | 1 | 1.0 |
-| smoke-001 | verified | 0:1 | 1 | 1.0 |
+| runName | subset | task_slice | resolved | resolve_rate | how it was run |
+|---|---|---|---:|---:|---|
+| compose-003 | verified | 0:1 | 1 | 1.0 | docker-compose stack |
+| airflow-001 | verified | 0:1 | 1 | 1.0 | standalone Airflow |
+| smoke-001 | verified | 0:1 | 1 | 1.0 | direct helper call |
 
-Screenshots: `screenshots/airflow_dag.png`, `screenshots/mlflow_runs.png`.
+Under docker-compose, MLflow runs with proxied artifact serving
+(`--serve-artifacts`), so the Airflow client uploads artifacts through the
+tracking server (experiment artifact location `mlflow-artifacts:/…`). Committed
+run folders: `runs/sample/{smoke-001,airflow-001,compose-003}/`.
+
+Screenshots: `screenshots/airflow_dag*.png`, `screenshots/ml_flow_runs.png`.
 
 ---
 
@@ -132,11 +138,14 @@ Screenshots: `screenshots/airflow_dag.png`, `screenshots/mlflow_runs.png`.
 
 ## 6. One completed run
 
-`airflow-001` (triggered from Airflow, `task_slice=0:1`): the agent produced a patch
-for `astropy__astropy-12907`; SWE-bench ran the real unit tests and the patch
-**resolved** the issue (`resolve_rate = 1.0`). All four DAG tasks succeeded; metrics
-and artifacts were logged to MLflow. See `runs/sample/smoke-001/` for the committed
-artifact tree of an equivalent run.
+`compose-003` (triggered from Airflow **running under docker-compose**,
+`task_slice=0:1`): the agent produced a patch for `astropy__astropy-12907` inside a
+SWE-bench container spawned from within the Airflow container via the mounted Docker
+socket; SWE-bench ran the real unit tests and the patch **resolved** the issue
+(`resolve_rate = 1.0`). All four DAG tasks succeeded; params, metrics, and artifacts
+were logged to the MLflow tracking server. The same was verified on standalone
+Airflow (`airflow-001`). Committed artifact trees:
+`runs/sample/{compose-003,airflow-001,smoke-001}/`.
 
 ---
 
